@@ -53,7 +53,9 @@ function rateRow(rate = { weekday: 1, starts: '18:00', ends: '22:00', minMinutes
     label.append(input);
     row.append(label);
   }
-  row.append(button('Убрать тариф', () => row.remove()));
+  const remove = button('Убрать тариф', () => row.remove());
+  remove.className = 'quiet';
+  row.append(remove);
   el('rates').append(row);
 }
 el('addRate').onclick = () => rateRow();
@@ -116,6 +118,16 @@ function resetMove() {
   plan.resetQuote();
 }
 el('resetMove').onclick = resetMove;
+el('newBooking').onclick = () => {
+  resetMove();
+  el('editorTitle').scrollIntoView({ block: 'center' });
+  el('room').focus({ preventScroll: true });
+};
+el('openSettings').onclick = () => {
+  el('settings').open = true;
+  el('settings').scrollIntoView({ block: 'start' });
+  edit.focus({ preventScroll: true });
+};
 async function draw(calendar, day) {
   const prev = edit.value;
   edit.replaceChildren(option('', 'Новый зал'), ...calendar.rooms.map((r) => option(r.id, r.name)));
@@ -125,34 +137,48 @@ async function draw(calendar, day) {
   if (day !== el('date').value) return;
   const box = el('bookings');
   box.replaceChildren();
-  if (!list.length) box.append(node('p', 'За выбранный день броней нет.'));
+  if (!list.length) {
+    const empty = node('p', 'За выбранный день броней нет.');
+    empty.className = 'empty';
+    box.append(empty);
+  }
   for (const b of list) {
     const card = node('article');
-    card.className = 'card';
-    card.append(
-      node('h3', calendar.rooms.find((r) => r.id === b.roomId)?.name),
-      node('p', b.starts.slice(11, 16) + '–' + b.ends.slice(11, 16) + ' · ' + statuses[b.status]),
-      node('p', '+' + b.clientPhone + ' · ' + money(b.amount)),
+    card.className = 'record';
+    const heading = node('div');
+    heading.append(
+      node('strong', calendar.rooms.find((r) => r.id === b.roomId)?.name),
+      node('p', b.starts.slice(11, 16) + '–' + b.ends.slice(11, 16)),
     );
-    if (b.status !== 'CANCELLED' && new Date(b.starts + '+03:00') > new Date())
-      card.append(
-        button('Перенести', () => {
-          moving = b;
-          el('client').value = b.clientPhone;
-          el('client').disabled = true;
-          el('editorTitle').textContent = 'Перенос брони';
-          el('submitBooking').textContent = 'Сохранить перенос';
-          el('resetMove').hidden = false;
-          plan.choose(b.roomId, b.starts.slice(11, 16), b.ends.slice(11, 16));
-        }),
-        button('Отменить', async () => {
-          if (!confirm('Отменить эту бронь?')) return;
-          await command('/api/admin/bookings/' + b.id + '/cancel', 'POST', { revision: b.revision });
-          resetMove();
-          await plan.load();
-          message('Бронь отменена');
-        }),
-      );
+    const client = node('div');
+    client.append(node('p', '+' + b.clientPhone), node('strong', money(b.amount)));
+    const status = node('span', statuses[b.status]);
+    status.className = 'badge ' + b.status.toLowerCase();
+    card.append(heading, client, status);
+    if (b.status !== 'CANCELLED' && new Date(b.starts + '+03:00') > new Date()) {
+      const controls = node('div');
+      controls.className = 'record-actions';
+      const move = button('Перенести', () => {
+        moving = b;
+        el('client').value = b.clientPhone;
+        el('client').disabled = true;
+        el('editorTitle').textContent = 'Перенос брони';
+        el('submitBooking').textContent = 'Сохранить перенос';
+        el('resetMove').hidden = false;
+        plan.choose(b.roomId, b.starts.slice(11, 16), b.ends.slice(11, 16));
+      });
+      move.className = 'secondary';
+      const cancel = button('Отменить', async () => {
+        if (!confirm('Отменить эту бронь?')) return;
+        await command('/api/admin/bookings/' + b.id + '/cancel', 'POST', { revision: b.revision });
+        resetMove();
+        await plan.load();
+        message('Бронь отменена');
+      });
+      cancel.className = 'danger';
+      controls.append(move, cancel);
+      card.append(controls);
+    }
     box.append(card);
   }
 }
@@ -183,7 +209,7 @@ action(async () => {
   }
   const link = el('publicLink');
   link.href = '/c/' + me.business.id;
-  link.textContent = location.origin + link.pathname;
+  link.title = location.origin + link.pathname;
   plan = planner(me.business.id, draw, (i) =>
     moving
       ? api('/api/admin/bookings/' + moving.id + '/quote', 'POST', { interval: i, revision: moving.revision })
@@ -192,4 +218,5 @@ action(async () => {
   await plan.load();
   fillRoom();
   el('workspace').hidden = false;
+  el('adminActions').hidden = false;
 })();

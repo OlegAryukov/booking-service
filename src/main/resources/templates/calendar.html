@@ -1,32 +1,36 @@
 <!doctype html>
-<html lang="ru">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Аренда залов</title>
-    <link rel="stylesheet" href="/style.css" />
-    <script type="module" src="/calendar.js"></script>
-  </head>
-  <body>
-    <main>
-      <nav>
-        <a href="/admin">Студия</a> · <a href="/me">Мой кабинет</a>
-        <button type="button" id="logout" hidden>Выйти</button>
-      </nav>
-      <h1>Аренда залов</h1>
-      <p role="status" id="message"></p>
-      <label>Дата календаря<input id="date" type="date" required /></label>
-      <div id="calendar"></div>
-      <form id="reserve">
-        <label>Зал<select id="room" required></select></label>
-        <div class="row">
-          <label>Начало<input type="time" id="start" required /></label
-          ><label>Окончание<input type="time" id="end" required /></label>
-        </div>
-        <button type="button" id="quote">Рассчитать стоимость</button><output id="amount"></output>
-      </form>
-      <div id="login"></div>
-      <button id="submitPublic" hidden>Подтвердить бронь</button>
-    </main>
-  </body>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Аренда залов · Ритм</title>
+  <link rel="stylesheet" href="/style.css"><script type="module" src="/calendar.js"></script>
+</head>
+<body>
+  <header th:replace="~{navigation :: navigation('public')}"></header>
+  <main class="shell public-shell" id="main">
+    <div class="page-heading public-heading"><div><p class="eyebrow">Аренда залов</p><h1 id="studioName">Залы студии</h1></div></div>
+    <p role="status" id="message"></p>
+    <div class="workspace-grid">
+      <section class="panel calendar-panel" aria-label="Свободное время">
+        <div class="panel-head"><div><h2>Доступные залы</h2><p class="muted">Время указано по Москве</p></div></div>
+        <div class="calendar-toolbar"><label>Дата календаря<input id="date" type="date" required></label></div>
+        <div id="calendar" class="public-rooms"></div>
+      </section>
+      <section class="panel booking-panel" aria-labelledby="bookingHeading">
+        <h2 id="bookingHeading">Ваша бронь</h2>
+        <form id="reserve" class="stack">
+          <label>Зал<select id="room" required></select></label>
+          <div class="row">
+            <label>Начало<input type="time" id="start" required></label>
+            <label>Окончание<input type="time" id="end" required></label>
+          </div>
+          <button type="button" class="secondary" id="quote">Рассчитать стоимость</button>
+          <output id="amount" aria-live="polite"></output>
+        </form>
+        <div id="login"></div>
+        <button id="submitPublic" hidden>Подтвердить бронь</button>
+      </section>
+    </div>
+  </main>
+</body>
 </html>

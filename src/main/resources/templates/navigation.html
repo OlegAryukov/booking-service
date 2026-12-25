@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<body>
+<header class="topbar" th:fragment="navigation(view)">
+  <div class="topbar-inner">
+    <a class="brand" th:href="${view == 'public' ? '#main' : '/admin'}">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>Ритм</span>
+    </a>
+    <nav aria-label="Основное меню">
+      <a th:if="${view != 'public'}" href="/admin" th:attr="aria-current=${view == 'admin' ? 'page' : null}">Календарь</a>
+      <a th:if="${view == 'admin' or view == 'integration'}" href="/mock" th:attr="aria-current=${view == 'integration' ? 'page' : null}">Интеграция</a>
+      <a href="/me" th:attr="aria-current=${view == 'account' ? 'page' : null}">Мои брони</a>
+    </nav>
+    <button class="quiet logout" type="button" id="logout" hidden>Выйти</button>
+  </div>
+</header>
+</body>
+</html>

@@ -1,70 +1,80 @@
 <!doctype html>
-<html lang="ru">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Календарь студии</title>
-    <link rel="stylesheet" href="/style.css" />
-    <script type="module" src="/admin.js"></script>
-  </head>
-  <body>
-    <main>
-      <nav>
-        <a href="/admin">Студия</a> · <a href="/me">Мой кабинет</a>
-        <button type="button" id="logout" hidden>Выйти</button>
-      </nav>
-      <h1>Календарь студии</h1>
-      <p role="status" id="message"></p>
-      <section id="onboard" hidden>
-        <h2>Создание бизнеса</h2>
-        <form id="businessForm">
-          <label>Название студии<input name="name" required maxlength="100" /></label
-          ><button>Создать бизнес</button>
-        </form>
-      </section>
-      <div id="workspace" hidden>
-        <p><a id="publicLink">Публичная ссылка для клиентов</a> · <a href="/mock">Интеграция</a></p>
-        <details id="settings">
-          <summary>Залы, часы работы и тарифы</summary>
-          <form id="roomForm">
-            <label>Настройки зала<select id="editRoom"></select></label
-            ><label>Название<input name="name" required maxlength="100" /></label>
-            <fieldset id="week"><legend>Рабочие дни</legend></fieldset>
-            <div class="row">
-              <label>Открытие<input name="opens" type="time" value="09:00" required /></label
-              ><label>Закрытие<input name="closes" type="time" value="22:00" required /></label>
-            </div>
-            <label
-              >Основной тариф, ₽/час<input
-                name="hourlyRate"
-                type="number"
-                step=".01"
-                min=".01"
-                value="1000"
-                required
-            /></label>
-            <h3>Тарифные интервалы</h3>
-            <div id="rates"></div>
-            <button type="button" id="addRate">Добавить тариф</button><button>Сохранить зал</button>
-          </form>
-        </details>
-        <label>Дата календаря<input id="date" type="date" required /></label>
-        <div id="calendar"></div>
-        <h2 id="editorTitle">Новая бронь</h2>
-        <form id="reserve">
-          <label>Зал<select id="room" required></select></label>
-          <div class="row">
-            <label>Начало<input type="time" id="start" required /></label
-            ><label>Окончание<input type="time" id="end" required /></label>
-          </div>
-          <label>Телефон клиента<input type="tel" id="client" required /></label
-          ><button type="button" id="quote">Рассчитать стоимость</button><output id="amount"></output>
-          <button id="submitBooking">Создать бронь</button
-          ><button id="resetMove" type="button" hidden>Прекратить перенос</button>
-        </form>
-        <h2>Бронирования за день</h2>
-        <div id="bookings"></div>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Календарь студии · Ритм</title>
+  <link rel="stylesheet" href="/style.css"><script type="module" src="/admin.js"></script>
+</head>
+<body>
+  <header th:replace="~{navigation :: navigation('admin')}"></header>
+  <main class="shell" id="main">
+    <div class="page-heading">
+      <div><p class="eyebrow" id="studioName" hidden></p><h1>Календарь студии</h1></div>
+      <div class="heading-actions" id="adminActions" hidden>
+        <a class="button secondary" id="publicLink" target="_blank" rel="noopener">Публичная запись <span aria-hidden="true">↗</span></a>
+        <button class="secondary" type="button" id="openSettings">Настройки залов</button>
+        <button type="button" id="newBooking">Новая бронь</button>
       </div>
-    </main>
-  </body>
+    </div>
+    <p role="status" id="message"></p>
+    <section class="panel setup" id="onboard" hidden>
+      <h2>Создание бизнеса</h2>
+      <form class="stack" id="businessForm">
+        <label>Название студии<input name="name" required maxlength="100"></label>
+        <button>Создать бизнес</button>
+      </form>
+    </section>
+    <div id="workspace" hidden>
+      <div class="workspace-grid">
+        <section class="panel calendar-panel" aria-label="Расписание залов">
+          <div class="panel-head"><div><h2>Расписание залов</h2><p id="calendarMeta" class="muted"></p></div></div>
+          <div class="calendar-toolbar">
+            <label>Дата календаря<input id="date" type="date" required></label>
+            <label>Зал<select id="roomFilter"><option value="">Все залы</option></select></label>
+            <label class="checkbox availability-filter"><input type="checkbox" id="availableOnly"> Свободны в выбранное время</label>
+          </div>
+          <p class="filter-hint muted" id="filterHint" hidden></p>
+          <div id="calendar"></div>
+        </section>
+        <section class="panel booking-panel" aria-labelledby="editorTitle">
+          <h2 id="editorTitle">Новая бронь</h2>
+          <form id="reserve" class="stack">
+            <label>Зал<select id="room" required></select></label>
+            <div class="row">
+              <label>Начало<input type="time" id="start" required></label>
+              <label>Окончание<input type="time" id="end" required></label>
+            </div>
+            <label>Телефон клиента<input type="tel" id="client" autocomplete="tel" placeholder="+7" required></label>
+            <button type="button" class="secondary" id="quote">Рассчитать стоимость</button>
+            <output id="amount" aria-live="polite"></output>
+            <button id="submitBooking">Создать бронь</button>
+            <button id="resetMove" class="quiet" type="button" hidden>Прекратить перенос</button>
+          </form>
+        </section>
+      </div>
+      <section class="panel section-panel" aria-labelledby="dayHeading">
+        <div class="panel-head"><h2 id="dayHeading">Бронирования за день</h2></div>
+        <div id="bookings" class="booking-list"></div>
+      </section>
+      <details class="panel section-panel" id="settings">
+        <summary>Залы, часы работы и тарифы</summary>
+        <form id="roomForm" class="settings-form stack">
+          <div class="row">
+            <label>Настройки зала<select id="editRoom"></select></label>
+            <label>Название<input name="name" required maxlength="100"></label>
+          </div>
+          <fieldset id="week"><legend>Рабочие дни</legend></fieldset>
+          <div class="row">
+            <label>Открытие<input name="opens" type="time" value="09:00" required></label>
+            <label>Закрытие<input name="closes" type="time" value="22:00" required></label>
+            <label>Основной тариф, ₽/час<input name="hourlyRate" type="number" step=".01" min=".01" value="1000" required></label>
+          </div>
+          <h3>Тарифные интервалы</h3>
+          <div id="rates"></div>
+          <div class="form-actions"><button type="button" class="secondary" id="addRate">Добавить тариф</button><button>Сохранить зал</button></div>
+        </form>
+      </details>
+    </div>
+  </main>
+</body>
 </html>

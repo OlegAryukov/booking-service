@@ -1,5 +1,6 @@
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
 (async () => {
   const browser = await chromium.launch({ args: ['--no-sandbox'] });
   let admin;
@@ -65,9 +66,60 @@ const assert = require('node:assert/strict');
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
     assert.match(await admin.locator('#receipts').innerText(), /3$/);
+    await admin.setViewportSize({ width: 1440, height: 900 });
+    const rooms = [];
+    for (let index = 2; index <= 30; index++) {
+      const response = await admin.request.post(url + '/api/admin/rooms', {
+        headers: { 'Idempotency-Key': randomUUID() },
+        data: {
+          name: 'Зал ' + String(index).padStart(2, '0'),
+          weekdays: [1, 2, 3, 4, 5, 6, 7],
+          opens: '09:00',
+          closes: '22:00',
+          hourlyRate: 1200,
+          tariffs: [],
+        },
+      });
+      assert.equal(response.status(), 201);
+      rooms.push(await response.json());
+    }
+    for (const [index, room] of rooms.slice(0, 8).entries()) {
+      const response = await admin.request.post(url + '/api/admin/bookings', {
+        headers: { 'Idempotency-Key': randomUUID() },
+        data: {
+          interval: { roomId: room.id, starts: day + 'T' + (17 + (index % 2)) + ':30', ends: day + 'T20:00' },
+          clientPhone: prefix + '2',
+        },
+      });
+      assert.equal(response.status(), 201);
+    }
+    await admin.goto(url + '/admin');
+    await admin.locator('#date').fill(day);
+    await admin.getByText('Залы: 30 из 30 · Москва', { exact: true }).waitFor();
+    await admin.locator('#calendar .busy').first().waitFor();
+    assert.equal(await admin.locator('#calendar .timeline-row').count(), 31);
+    await admin.locator('#start').fill('18:30');
+    await admin.locator('#end').fill('20:00');
+    await admin.getByRole('checkbox', { name: 'Свободны в выбранное время' }).check();
+    await admin.getByText('Залы: 22 из 30 · Москва', { exact: true }).waitFor();
+    await admin.locator('#roomFilter').selectOption({ label: 'Зал 02' });
+    await admin.getByText('На это время подходящих залов нет.').waitFor();
+    await admin.locator('#roomFilter').selectOption('');
+    await admin.getByRole('button', { name: /свободно · Зал 10$/ }).click();
+    assert.equal(await admin.locator('#room').inputValue(), rooms[8].id);
+    assert.equal(await admin.locator('#start').inputValue(), '18:30');
+    assert.equal(await admin.locator('#end').inputValue(), '20:00');
+    await admin.getByRole('checkbox', { name: 'Свободны в выбранное время' }).uncheck();
+    if (process.env.RENTAL_SCREENSHOTS) {
+      await admin.screenshot({ path: process.env.RENTAL_SCREENSHOTS + '/admin.png' });
+      await client.screenshot({ path: process.env.RENTAL_SCREENSHOTS + '/public.png' });
+    }
+    await admin.setViewportSize({ width: 375, height: 812 });
+    assert.equal(await admin.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.equal(await client.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
     console.log(
-      'Chromium 375px: registration, tariff editor, quote 2000, client reservation, admin move, client cancellation, free interval, 3 delivered events OK',
+      'Chromium 375px / 1440px: registration, quote, booking, move, cancellation, delivery and filter for 30 rooms OK',
     );
   } catch (e) {
     if (admin)

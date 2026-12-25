@@ -67,10 +67,13 @@ export function login(box, done) {
     phone = node('input'),
     code = node('input'),
     request = node('button', 'Получить код');
+  form.className = 'stack';
+  request.className = 'secondary';
   phone.type = 'tel';
   phone.required = true;
   phone.autocomplete = 'tel';
   code.inputMode = 'numeric';
+  code.required = true;
   code.autocomplete = 'one-time-code';
   request.type = 'button';
   for (const [title, input] of [
