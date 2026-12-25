@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Онлайн-запись — вход</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+<h1>Сервис онлайн-записи</h1>
+<p class="muted">Вход по номеру телефона. Тестовый код подтверждения — <b>0000</b>.</p>
+
+<div id="loginBlock">
+  <label>Номер телефона
+    <input id="phone" placeholder="79990001122">
+  </label>
+  <button onclick="requestCode()">Получить код</button>
+  <label>Код из SMS
+    <input id="code" placeholder="0000">
+  </label>
+  <button onclick="verify()">Войти</button>
+  <div class="error" id="err"></div>
+</div>
+
+<div id="registerBlock" class="hidden">
+  <h2>Регистрация администратора</h2>
+  <label>Имя <input id="firstName"></label>
+  <label>Фамилия <input id="lastName"></label>
+  <label>Название бизнеса (необязательно) <input id="businessName"></label>
+  <button onclick="register()">Создать календарь</button>
+  <div class="error" id="err2"></div>
+</div>
+</main>
+<script>
+let ticket = null;
+const err = el => document.getElementById(el);
+
+async function requestCode() {
+  const r = await api('/api/auth/request-code', 'POST', { phone: err('phone').value });
+  if (r) setOk('Код отправлен: 0000');
+}
+async function verify() {
+  const r = await api('/api/auth/verify', 'POST', { phone: err('phone').value, code: err('code').value });
+  if (!r) return;
+  if (r.needsRegistration) {
+    ticket = r.registrationTicket;
+    document.getElementById('loginBlock').classList.add('hidden');
+    document.getElementById('registerBlock').classList.remove('hidden');
+  } else {
+    location.href = r.user.admin ? '/admin' : '/me';
+  }
+}
+async function register() {
+  const r = await api('/api/admin/register', 'POST', {
+    firstName: err('firstName').value, lastName: err('lastName').value,
+    businessName: err('businessName').value, registrationTicket: ticket
+  });
+  if (r) location.href = '/admin';
+}
+function setOk(m) { err('err').textContent = m; err('err').classList.add('ok'); }
+
+async function api(url, method, body) {
+  try {
+    const res = await fetch(url, {
+      method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    });
+    if (res.status === 204) return {};
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || res.status);
+    return data;
+  } catch (e) {
+    err('err').textContent = e.message; err('err').classList.remove('ok');
+    return null;
+  }
+}
+</script>
+</body>
+</html>

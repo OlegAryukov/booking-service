@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мои записи</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+<h1>Мои записи</h1>
+<p class="muted"><a href="/">Выйти</a></p>
+<div id="bookings"><p class="muted">Загрузка…</p></div>
+</main>
+<script>
+load();
+async function load() {
+  const list = await api('/api/me/bookings');
+  if (!list) return;
+  const box = document.getElementById('bookings');
+  if (!list.length) { box.innerHTML = '<p class="muted">Записей нет</p>'; return; }
+  const upcoming = list.filter(b => b.upcoming && b.status === 'ACTIVE');
+  const history = list.filter(b => !b.upcoming || b.status !== 'ACTIVE');
+  const rows = arr => arr.map(b => `
+    <div class="card"><div class="slot">
+      <div>
+        <b>${fmt(b.slotStart)}</b><br>
+        <span class="muted">${b.adminName} · ${b.status === 'CANCELLED' ? `отменено${b.cancelReason ? ': ' + b.cancelReason : ''}` : 'подтверждено'}</span>
+      </div>
+      ${b.upcoming && b.status === 'ACTIVE' ? `<button class="danger" onclick="cancel(${b.id})">Отменить</button>` : ''}
+    </div></div>`).join('');
+  box.innerHTML = '<h2>Предстоящие</h2>' + (upcoming.length ? rows(upcoming) : '<p class="muted">нет</p>')
+    + '<h2>История</h2>' + (history.length ? rows(history) : '<p class="muted">нет</p>');
+}
+async function cancel(id) {
+  if (!confirm('Отменить запись?')) return;
+  const r = await api(`/api/bookings/${id}/cancel`, 'POST');
+  if (r) load();
+}
+function fmt(iso) { return new Date(iso).toLocaleString('ru-RU', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }); }
+async function api(url, method='GET') {
+  try {
+    const res = await fetch(url, { method });
+    if (res.status === 401) { location.href = '/'; return null; }
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || res.status);
+    return data;
+  } catch (e) { alert(e.message); return null; }
+}
+</script>
+</body>
+</html>

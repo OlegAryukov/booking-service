@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Интеграция: журнал</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+<h1>Интеграция (webhook)</h1>
+<p class="muted">Поведение внешней системы-имитации:</p>
+<div class="row">
+  <button onclick="mode('ok')">OK</button>
+  <button class="danger" onclick="mode('fail')">500</button>
+  <button class="secondary" onclick="mode('timeout')">Timeout 5s</button>
+</div>
+<div class="error" id="err"></div>
+
+<h2>Журнал доставки (outbox)</h2>
+<div class="scroll"><table>
+<thead><tr><th>Событие</th><th>Статус</th><th>Попытки</th><th>Ошибка</th></tr></thead>
+<tbody id="outbox"><tr><td colspan="4" class="muted">Загрузка…</td></tr></tbody>
+</table></div>
+
+<h2>Что «приняла» внешняя система</h2>
+<div class="scroll"><table>
+<thead><tr><th>Время</th><th>Event-Id</th><th>Payload</th></tr></thead>
+<tbody id="inbox"><tr><td colspan="3" class="muted">Загрузка…</td></tr></tbody>
+</table></div>
+</main>
+<script>
+load();
+async function mode(m) {
+  const r = await api('/api/mock/config', 'POST', { mode: m });
+  if (r) { document.getElementById('err').textContent = 'Режим: ' + m; }
+}
+async function load() {
+  const out = await api('/api/mock/outbox');
+  if (out) document.getElementById('outbox').innerHTML = out.map(e => `
+    <tr><td>${e.eventType}</td><td class="${e.status === 'SENT' ? 'ok' : (e.status === 'FAILED' ? 'error' : '')}">${e.status}</td>
+    <td>${e.attempts}</td><td class="muted">${e.lastError || ''}</td></tr>`).join('');
+  const inbox = await api('/api/mock/inbox');
+  if (inbox) document.getElementById('inbox').innerHTML = inbox.map(m => `
+    <tr><td>${fmt(m.receivedAt)}</td><td class="muted">${m.eventId}</td><td class="muted">${short(m.payload)}</td></tr>`).join('');
+}
+function short(s) { return s.length > 120 ? s.slice(0, 120) + '…' : s; }
+function fmt(iso) { return new Date(iso).toLocaleString('ru-RU'); }
+async function api(url, method='GET', body) {
+  try {
+    const res = await fetch(url, { method, headers: body ? {'Content-Type':'application/json'} : {}, body: body ? JSON.stringify(body) : undefined });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || res.status);
+    return data;
+  } catch (e) { document.getElementById('err').textContent = e.message; return null; }
+}
+</script>
+</body>
+</html>

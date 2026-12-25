@@ -1,0 +1,44 @@
+:root {
+  --bg: #101827; --panel: #17243a; --line: #35506a; --text: #c7d9ec;
+  --accent: #59c5bb; --accent2: #e8b96d; --muted: #91aac4; --danger: #e08585;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+}
+main { max-width: 640px; margin: 0 auto; padding: 1rem 1rem 4rem; }
+h1 { font-size: 1.4rem; color: #bce5df; }
+h2 { font-size: 1.1rem; color: #a8dbd4; margin-top: 1.6rem; }
+a { color: #7ed7ce; }
+label { display: block; margin-top: .8rem; color: var(--muted); font-size: .9rem; }
+input, select, button {
+  width: 100%; margin-top: .3rem; padding: .75rem .8rem; border-radius: 9px;
+  border: 1px solid var(--line); background: #0d1d2e; color: var(--text);
+  font-size: 1rem;
+}
+button { background: #1a3b48; color: #b4e1d8; cursor: pointer; border-color: #477f83; font-weight: 600; }
+button.danger { border-color: #7e4b4b; color: #e8b0b0; background: #402626; }
+button.secondary { border-color: var(--line); color: var(--muted); background: var(--panel); }
+.row { display: flex; gap: .5rem; }
+.row > * { flex: 1; }
+.card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 11px;
+  padding: .8rem 1rem; margin: .7rem 0;
+}
+.slot {
+  display: flex; justify-content: space-between; align-items: center;
+  border-bottom: 1px solid var(--line); padding: .55rem 0;
+}
+.muted { color: var(--muted); font-size: .85rem; }
+.error { color: var(--danger); font-size: .9rem; min-height: 1.2rem; }
+.ok { color: #77c49a; }
+.link { word-break: break-all; font-size: .95rem; background: #0d1d2e; padding: .4rem .6rem; border-radius: 8px; border: 1px solid var(--line); }
+table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+th, td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: #bde1da; }
+.hidden { display: none; }
+.weekdays { display: flex; flex-wrap: wrap; gap: .4rem; }
+.weekdays label { margin: 0; padding: .45rem .7rem; border: 1px solid var(--line); border-radius: 20px; cursor: pointer; }
+.weekdays input { width: auto; margin: 0; }
+.weekdays span { color: var(--text); }
