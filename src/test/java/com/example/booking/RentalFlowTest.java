@@ -231,6 +231,9 @@ class RentalFlowTest {
         assertEquals(409, book(client, key, interval(second, "17:30", "19:00")).status());
         UUID ck = UUID.randomUUID();
         var cancelled = ok(call("POST", cancel(id), client, ck, new Change(1)), 200);
+        assertEquals(
+                ZoneOffset.UTC,
+                OffsetDateTime.parse(cancelled.get("cancelledAt").asText()).getOffset());
         assertEquals(cancelled, ok(call("POST", cancel(id), client, ck, new Change(1)), 200));
         assertEquals(first, ok(book(client, key, evening()), 201));
         assertEquals("CANCELLED", cancelled.get("status").asText());

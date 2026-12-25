@@ -69,7 +69,14 @@ public final class Rental {
             String status,
             int revision,
             OffsetDateTime cancelledAt,
-            String cancelledBy) {}
+            String cancelledBy) {
+        public Booking {
+            // Снимок ответа и запись из БД должны представлять время отмены одинаково.
+            if (cancelledAt != null) {
+                cancelledAt = cancelledAt.withOffsetSameInstant(ZoneOffset.UTC);
+            }
+        }
+    }
 
     public record Busy(UUID roomId, LocalDateTime starts, LocalDateTime ends) {}
 
