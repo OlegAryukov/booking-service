@@ -42,3 +42,16 @@ th { color: #bde1da; }
 .weekdays label { margin: 0; padding: .45rem .7rem; border: 1px solid var(--line); border-radius: 20px; cursor: pointer; }
 .weekdays input { width: auto; margin: 0; }
 .weekdays span { color: var(--text); }
+nav { display:flex; align-items:center; gap:.7rem; flex-wrap:wrap; }
+nav button { width:auto; margin:0 0 0 auto; padding:.35rem .7rem; }
+[hidden] { display:none !important; }
+fieldset, details { border:1px solid var(--line); padding:.8rem; border-radius:8px; margin:.8rem 0; }
+#week { display:flex; gap:.5rem; flex-wrap:wrap; }
+#week label { display:flex; align-items:center; gap:.2rem; }
+#week input { width:auto; margin:0; }
+#message { color:var(--accent2); position:sticky; top:.25rem; background:var(--bg); z-index:1; }
+#message:not(:empty), output:not(:empty) { display:block; padding:.6rem; }
+#publicLink, code { overflow-wrap:anywhere; }
+.row > * { min-width:0; }
+summary, button { cursor:pointer; }
+button:disabled { opacity:.65; }

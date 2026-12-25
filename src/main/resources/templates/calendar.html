@@ -1,78 +1,32 @@
 <!doctype html>
 <html lang="ru">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Запись</title>
-<link rel="stylesheet" href="/style.css">
-</head>
-<body>
-<main>
-<h1>Выберите дату и время</h1>
-<div id="slots"><p class="muted">Загрузка…</p></div>
-
-<div id="formBlock" class="hidden card">
-  <h2>Запись на <span id="chosenTime"></span></h2>
-  <label>Имя <input id="firstName"></label>
-  <label>Фамилия <input id="lastName"></label>
-  <label>Телефон <input id="phone" placeholder="79990001122"></label>
-  <label>Код подтверждения (0000) <input id="code" placeholder="0000"></label>
-  <button onclick="book()">Записаться</button>
-  <div class="error" id="err"></div>
-</div>
-</main>
-<script>
-const token = location.pathname.split('/').pop();
-let chosenSlot = null;
-
-load();
-async function load() {
-  const slots = await api(`/api/public/calendars/${token}`);
-  if (!slots) return;
-  const box = document.getElementById('slots');
-  if (!slots.length) { box.innerHTML = '<p class="muted">Свободных мест нет</p>'; return; }
-  const byDate = {};
-  slots.forEach(s => {
-    const d = new Date(s.startAt).toLocaleDateString('ru-RU', { day:'2-digit', month:'2-digit' });
-    (byDate[d] = byDate[d] || []).push(s);
-  });
-  box.innerHTML = Object.entries(byDate).map(([d, arr]) => `
-    <h2>${d}</h2>
-    ${arr.map(s => {
-      const free = s.capacity - s.bookedCount;
-      return `
-      <div class="card"><div class="slot">
-        <div><b>${fmt(s.startAt)}</b><br><span class="muted">${free > 1 ? `свободно ${free}` : '1 место'}</span></div>
-        <button onclick="choose(${s.id}, '${s.startAt}')">Записаться</button>
-      </div></div>`;
-    }).join('')}
-  `).join('');
-}
-function choose(id, startAt) {
-  chosenSlot = id;
-  document.getElementById('chosenTime').textContent = fmt(startAt);
-  document.getElementById('formBlock').classList.remove('hidden');
-  document.getElementById('formBlock').scrollIntoView({ behavior:'smooth' });
-}
-async function book() {
-  const r = await api(`/api/public/calendars/${token}/bookings`, 'POST', {
-    slotId: chosenSlot,
-    firstName: document.getElementById('firstName').value,
-    lastName: document.getElementById('lastName').value,
-    phone: document.getElementById('phone').value,
-    code: document.getElementById('code').value
-  });
-  if (r) { location.href = '/me'; }
-}
-function fmt(iso) { return new Date(iso).toLocaleString('ru-RU', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }); }
-async function api(url, method='GET', body) {
-  try {
-    const res = await fetch(url, { method, headers: body ? {'Content-Type':'application/json'} : {}, body: body ? JSON.stringify(body) : undefined });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.message || res.status);
-    return data;
-  } catch (e) { document.getElementById('err').textContent = e.message; return null; }
-}
-</script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Аренда залов</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/calendar.js"></script>
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a href="/admin">Студия</a> · <a href="/me">Мой кабинет</a>
+        <button type="button" id="logout" hidden>Выйти</button>
+      </nav>
+      <h1>Аренда залов</h1>
+      <p role="status" id="message"></p>
+      <label>Дата календаря<input id="date" type="date" required /></label>
+      <div id="calendar"></div>
+      <form id="reserve">
+        <label>Зал<select id="room" required></select></label>
+        <div class="row">
+          <label>Начало<input type="time" id="start" required /></label
+          ><label>Окончание<input type="time" id="end" required /></label>
+        </div>
+        <button type="button" id="quote">Рассчитать стоимость</button><output id="amount"></output>
+      </form>
+      <div id="login"></div>
+      <button id="submitPublic" hidden>Подтвердить бронь</button>
+    </main>
+  </body>
 </html>

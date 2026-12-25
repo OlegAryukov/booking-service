@@ -5,3 +5,4 @@ data/
 *.iml
 .vscode/
 .DS_Store
+src/test/browser/node_modules/

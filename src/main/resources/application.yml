@@ -1,31 +1,17 @@
+spring:
+  datasource:
+    url: jdbc:h2:file:./data/rental;MODE=PostgreSQL;LOCK_TIMEOUT=10000
+    username: sa
+    password: ""
 server:
-  port: 8080
+  address: ${BIND_ADDRESS:127.0.0.1}
+  error:
+    include-message: always
   servlet:
     session:
       cookie:
         http-only: true
-        same-site: lax
-
-spring:
-  datasource:
-    url: jdbc:h2:file:./data/booking;MODE=PostgreSQL
-    username: sa
-    password: ""
-    driver-class-name: org.h2.Driver
-  jpa:
-    hibernate:
-      ddl-auto: update
-    open-in-view: false
-    properties:
-      hibernate.format_sql: false
-      hibernate.type.preferred_instant_jdbc_type: TIMESTAMP
-  h2:
-    console:
-      enabled: true
-      path: /h2
-
+        same-site: strict
 app:
-  webhook-url: http://localhost:8080/api/mock/webhook
+  webhook-url: ${WEBHOOK_URL:http://127.0.0.1:${server.port:8080}/api/mock/webhook}
   timezone: Europe/Moscow
-  slot-horizon-days: 14
-  retention-days: 30

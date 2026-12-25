@@ -1,43 +1,46 @@
 package com.example.booking.web;
 
-import com.example.booking.domain.User;
-import com.example.booking.repo.UserRepo;
-import com.example.booking.service.BookingService;
+import com.example.booking.domain.Rental.*;
+import com.example.booking.service.*;
+
 import jakarta.servlet.http.HttpSession;
-import org.springframework.http.HttpStatus;
+import jakarta.validation.Valid;
+
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
-import java.util.Map;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api")
 public class ClientController {
+    private final StudioService studios;
+    private final BookingService bookings;
 
-    private final UserRepo userRepo;
-    private final BookingService bookingService;
-
-    public ClientController(UserRepo userRepo, BookingService bookingService) {
-        this.userRepo = userRepo;
-        this.bookingService = bookingService;
+    public ClientController(StudioService studios, BookingService bookings) {
+        this.studios = studios;
+        this.bookings = bookings;
     }
 
+    public record Profile(String phone, Business business) {}
+
     @GetMapping("/me")
-    public Dtos.UserView me(HttpSession session) {
-        Long id = SessionUtil.requireUser(session);
-        return Dtos.of(userRepo.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED)));
+    public Profile me(HttpSession session) {
+        String phone = SessionUtil.phone(session);
+        return new Profile(phone, studios.owned(phone).orElse(null));
     }
 
     @GetMapping("/me/bookings")
-    public List<Dtos.BookingView> myBookings(HttpSession session) {
-        return bookingService.listForClient(SessionUtil.requireUser(session));
+    public List<History> history(HttpSession session) {
+        return bookings.history(SessionUtil.phone(session));
     }
 
     @PostMapping("/bookings/{id}/cancel")
-    public Map<String, String> cancel(@PathVariable Long id, HttpSession session) {
-        bookingService.cancelByClient(SessionUtil.requireUser(session), id);
-        return Map.of("status", "CANCELLED");
+    public Booking cancel(
+            HttpSession session,
+            @RequestHeader("Idempotency-Key") UUID key,
+            @PathVariable UUID id,
+            @Valid @RequestBody Change form) {
+        return bookings.cancel(SessionUtil.phone(session), key, id, form, false);
     }
 }

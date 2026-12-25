@@ -1,85 +1,110 @@
 package com.example.booking.web;
 
-import com.example.booking.domain.MockReceived;
-import com.example.booking.domain.WebhookOutbox;
-import com.example.booking.repo.MockReceivedRepo;
-import com.example.booking.repo.OutboxRepo;
-import org.springframework.data.domain.Sort;
-import org.springframework.http.ResponseEntity;
+import com.example.booking.domain.Rental.*;
+import com.example.booking.service.*;
+
+import jakarta.servlet.http.HttpSession;
+import jakarta.validation.Valid;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
-/** Локальная имитация внешней системы + журнал доставок. */
 @RestController
-@RequestMapping("/api/mock")
 public class MockController {
+    private final StudioService studios;
+    private final BookingService bookings;
+    private final JdbcClient db;
 
-    private final MockReceivedRepo receivedRepo;
-    private final OutboxRepo outboxRepo;
-    private final MockState mockState;
-
-    public MockController(MockReceivedRepo receivedRepo, OutboxRepo outboxRepo, MockState mockState) {
-        this.receivedRepo = receivedRepo;
-        this.outboxRepo = outboxRepo;
-        this.mockState = mockState;
+    public MockController(StudioService studios, BookingService bookings, JdbcClient db) {
+        this.studios = studios;
+        this.bookings = bookings;
+        this.db = db;
     }
 
-    @PostMapping("/webhook")
-    public ResponseEntity<Void> receive(@RequestHeader(value = "X-Event-Id", required = false) String eventId,
-                                        @RequestBody String body) {
-        UUID id = eventId == null ? null : safeUuid(eventId);
-        receivedRepo.save(new MockReceived(id, null, body));
-        return switch (mockState.getMode()) {
-            case "fail" -> ResponseEntity.status(500).build();
-            case "timeout" -> {
-                try {
-                    Thread.sleep(5000);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
-                yield ResponseEntity.ok().build();
-            }
-            default -> ResponseEntity.ok().build();
-        };
+    @PostMapping("/api/integrations/events")
+    public Booking event(
+            @RequestHeader("X-Integration-Key") UUID key,
+            @RequestHeader("X-Event-Id") UUID id,
+            @Valid @RequestBody Incoming form) {
+        return bookings.incoming(key, id, form);
     }
 
-    @PostMapping("/config")
-    public Map<String, String> config(@RequestBody Dtos.MockConfigRequest req) {
-        mockState.setMode(req.mode());
-        return Map.of("mode", mockState.getMode());
-    }
-
-    @GetMapping("/inbox")
-    public List<Map<String, Object>> inbox() {
-        return receivedRepo.findTop50ByOrderByReceivedAtDesc().stream()
-                .map(m -> Map.<String, Object>of(
-                        "eventId", m.getEventId() == null ? "" : m.getEventId().toString(),
-                        "payload", m.getPayload(),
-                        "receivedAt", m.getReceivedAt().toString()))
-                .toList();
-    }
-
-    @GetMapping("/outbox")
-    public List<Map<String, Object>> outbox() {
-        return outboxRepo.findAll(Sort.by(Sort.Direction.DESC, "id")).stream()
-                .limit(100)
-                .map(e -> Map.<String, Object>of(
-                        "eventType", e.getEventType(),
-                        "status", e.getStatus().name(),
-                        "attempts", e.getAttempts(),
-                        "lastError", e.getLastError() == null ? "" : e.getLastError(),
-                        "createdAt", e.getCreatedAt().toString()))
-                .toList();
-    }
-
-    private UUID safeUuid(String s) {
+    @PostMapping("/api/mock/webhook")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void receive(
+            @RequestHeader("X-Integration-Key") UUID key,
+            @RequestHeader("X-Event-Id") UUID id,
+            @RequestBody Event e) {
+        UUID tenant = bookings.integrationBusiness(key);
+        if (!tenant.equals(e.businessId()) || !id.equals(e.eventId()))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        if ("fail"
+                .equals(
+                        db.sql("select mock_mode from business where id=?")
+                                .param(tenant)
+                                .query(String.class)
+                                .single()))
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Тестовая ошибка");
+        // Первичный ключ сохраняет одну квитанцию при повторной доставке.
         try {
-            return UUID.fromString(s);
-        } catch (Exception e) {
-            return null;
+            db.sql("insert into mock_receipt(id,business_id,event_type) values(?,?,?)")
+                    .params(id, tenant, e.eventType())
+                    .update();
+        } catch (org.springframework.dao.DuplicateKeyException duplicate) {
+            // Получатель уже зафиксировал это событие, повторная доставка успешна.
         }
+    }
+
+    public record Delivery(
+            UUID id,
+            UUID bookingId,
+            int revision,
+            String eventType,
+            String status,
+            int attempts,
+            String lastError) {}
+
+    public record Log(
+            UUID integrationKey, String mockMode, List<Delivery> deliveries, long received) {}
+
+    public record Config(String mode) {}
+
+    @GetMapping("/api/admin/integration")
+    public Log log(HttpSession session) {
+        UUID tenant = studios.requireOwner(SessionUtil.phone(session)).id();
+        var rows =
+                db.sql(
+                                "select * from delivery where business_id=? order by next_at desc"
+                                    + " fetch first 100 rows only")
+                        .param(tenant)
+                        .query(Delivery.class)
+                        .list();
+        return new Log(
+                db.sql("select integration_key from business where id=?")
+                        .param(tenant)
+                        .query(UUID.class)
+                        .single(),
+                db.sql("select mock_mode from business where id=?")
+                        .param(tenant)
+                        .query(String.class)
+                        .single(),
+                rows,
+                db.sql("select count(*) from mock_receipt where business_id=?")
+                        .param(tenant)
+                        .query(Long.class)
+                        .single());
+    }
+
+    @PutMapping("/api/admin/integration")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void configure(HttpSession session, @RequestBody Config cfg) {
+        UUID tenant = studios.requireOwner(SessionUtil.phone(session)).id();
+        if (!List.of("ok", "fail").contains(Objects.toString(cfg.mode(), "")))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        db.sql("update business set mock_mode=? where id=?").params(cfg.mode(), tenant).update();
     }
 }

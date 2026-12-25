@@ -1,116 +1,70 @@
 <!doctype html>
 <html lang="ru">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Кабинет администратора</title>
-<link rel="stylesheet" href="/style.css">
-</head>
-<body>
-<main>
-<h1>Кабинет администратора</h1>
-<p class="muted"><a href="/mock">Журнал интеграции</a> · <a href="/" onclick="logout()">Выйти</a></p>
-
-<h2>Расписание</h2>
-<div class="weekdays" id="days">
-  <label><input type="checkbox" value="MON" checked> <span>Пн</span></label>
-  <label><input type="checkbox" value="TUE" checked> <span>Вт</span></label>
-  <label><input type="checkbox" value="WED" checked> <span>Ср</span></label>
-  <label><input type="checkbox" value="THU" checked> <span>Чт</span></label>
-  <label><input type="checkbox" value="FRI" checked> <span>Пт</span></label>
-  <label><input type="checkbox" value="SAT"> <span>Сб</span></label>
-  <label><input type="checkbox" value="SUN"> <span>Вс</span></label>
-</div>
-<div class="row">
-  <div><label>Начало <input type="time" id="timeFrom" value="10:00"></label></div>
-  <div><label>Окончание <input type="time" id="timeTo" value="18:00"></label></div>
-</div>
-<label>Формат записи
-  <select id="type">
-    <option value="SINGLE">Индивидуальный — 1 клиент на время</option>
-    <option value="GROUP">Групповой — несколько клиентов</option>
-  </select>
-</label>
-<label id="maxWrap" class="hidden">Максимум участников <input type="number" id="maxParticipants" min="2" max="100" value="10"></label>
-<button onclick="save(false)">Сохранить расписание</button>
-<div class="error" id="err"></div>
-
-<h2>Ссылка на календарь</h2>
-<div class="card">
-  <div class="link" id="calendarLink">—</div>
-  <p class="muted">Отправьте эту ссылку клиентам.</p>
-</div>
-
-<h2>Ближайшие занятия</h2>
-<div id="slots"><p class="muted">Загрузка…</p></div>
-</main>
-<script>
-document.getElementById('type').addEventListener('change', () => {
-  document.getElementById('maxWrap').classList.toggle('hidden',
-    document.getElementById('type').value !== 'GROUP');
-});
-load();
-async function load() {
-  const s = await api('/api/admin/schedule');
-  if (!s) return;
-  document.getElementById('calendarLink').textContent = location.origin + s.calendarLink;
-  if (s.workingDays) {
-    document.querySelectorAll('#days input').forEach(c => c.checked = s.workingDays.split(',').includes(c.value));
-  }
-  if (s.timeFrom) document.getElementById('timeFrom').value = s.timeFrom.slice(0,5);
-  if (s.timeTo) document.getElementById('timeTo').value = s.timeTo.slice(0,5);
-  document.getElementById('type').value = s.type || 'SINGLE';
-  document.getElementById('maxParticipants').value = s.maxParticipants || 10;
-  document.getElementById('maxWrap').classList.toggle('hidden', s.type !== 'GROUP');
-  loadBookings();
-}
-async function save(confirm) {
-  const days = [...document.querySelectorAll('#days input:checked')].map(c => c.value);
-  const body = {
-    workingDays: days,
-    timeFrom: document.getElementById('timeFrom').value,
-    timeTo: document.getElementById('timeTo').value,
-    type: document.getElementById('type').value,
-    maxParticipants: document.getElementById('type').value === 'GROUP'
-      ? +document.getElementById('maxParticipants').value : null,
-    confirmCancelAffected: confirm
-  };
-  const r = await api('/api/admin/schedule', 'PUT', body);
-  if (r) { load(); setMsg('Сохранено'); }
-}
-async function loadBookings() {
-  const list = await api('/api/admin/bookings');
-  if (!list) return;
-  const box = document.getElementById('slots');
-  if (!list.length) { box.innerHTML = '<p class="muted">Нет предстоящих занятий с записями</p>'; return; }
-  box.innerHTML = list.map(s => `
-    <div class="card">
-      <div class="slot">
-        <div><b>${fmt(s.startAt)}</b><br>
-          <span class="muted">${s.bookedCount}/${s.capacity} · ${s.bookings.map(b => `${b.firstName} ${b.lastName}`).join(', ') || 'нет записей'}</span>
-        </div>
-        <button class="danger" onclick="cancelSlot(${s.slotId})">Отменить занятие</button>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Календарь студии</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/admin.js"></script>
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a href="/admin">Студия</a> · <a href="/me">Мой кабинет</a>
+        <button type="button" id="logout" hidden>Выйти</button>
+      </nav>
+      <h1>Календарь студии</h1>
+      <p role="status" id="message"></p>
+      <section id="onboard" hidden>
+        <h2>Создание бизнеса</h2>
+        <form id="businessForm">
+          <label>Название студии<input name="name" required maxlength="100" /></label
+          ><button>Создать бизнес</button>
+        </form>
+      </section>
+      <div id="workspace" hidden>
+        <p><a id="publicLink">Публичная ссылка для клиентов</a> · <a href="/mock">Интеграция</a></p>
+        <details id="settings">
+          <summary>Залы, часы работы и тарифы</summary>
+          <form id="roomForm">
+            <label>Настройки зала<select id="editRoom"></select></label
+            ><label>Название<input name="name" required maxlength="100" /></label>
+            <fieldset id="week"><legend>Рабочие дни</legend></fieldset>
+            <div class="row">
+              <label>Открытие<input name="opens" type="time" value="09:00" required /></label
+              ><label>Закрытие<input name="closes" type="time" value="22:00" required /></label>
+            </div>
+            <label
+              >Основной тариф, ₽/час<input
+                name="hourlyRate"
+                type="number"
+                step=".01"
+                min=".01"
+                value="1000"
+                required
+            /></label>
+            <h3>Тарифные интервалы</h3>
+            <div id="rates"></div>
+            <button type="button" id="addRate">Добавить тариф</button><button>Сохранить зал</button>
+          </form>
+        </details>
+        <label>Дата календаря<input id="date" type="date" required /></label>
+        <div id="calendar"></div>
+        <h2 id="editorTitle">Новая бронь</h2>
+        <form id="reserve">
+          <label>Зал<select id="room" required></select></label>
+          <div class="row">
+            <label>Начало<input type="time" id="start" required /></label
+            ><label>Окончание<input type="time" id="end" required /></label>
+          </div>
+          <label>Телефон клиента<input type="tel" id="client" required /></label
+          ><button type="button" id="quote">Рассчитать стоимость</button><output id="amount"></output>
+          <button id="submitBooking">Создать бронь</button
+          ><button id="resetMove" type="button" hidden>Прекратить перенос</button>
+        </form>
+        <h2>Бронирования за день</h2>
+        <div id="bookings"></div>
       </div>
-    </div>`).join('');
-}
-async function cancelSlot(slotId) {
-  const reason = prompt('Причина отмены', 'Преподаватель заболел');
-  if (reason === null) return;
-  const r = await api(`/api/admin/slots/${slotId}/cancel`, 'POST', { reason });
-  if (r) { loadBookings(); setMsg(`Отменено записей: ${r.cancelledBookings}`); }
-}
-function fmt(iso) { return new Date(iso).toLocaleString('ru-RU', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }); }
-function setMsg(m) { const e = document.getElementById('err'); e.textContent = m; e.classList.add('ok'); setTimeout(()=>e.textContent='',3000); }
-function logout() { fetch('/api/me', {method:'GET'}).then(()=>{}); }
-async function api(url, method='GET', body) {
-  try {
-    const res = await fetch(url, { method, headers: body ? {'Content-Type':'application/json'} : {}, body: body ? JSON.stringify(body) : undefined });
-    if (res.status === 401) { location.href = '/'; return null; }
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.message || res.status);
-    return data;
-  } catch (e) { document.getElementById('err').textContent = e.message; return null; }
-}
-</script>
-</body>
+    </main>
+  </body>
 </html>

@@ -1,67 +1,90 @@
 package com.example.booking.web;
 
-import com.example.booking.domain.User;
-import com.example.booking.repo.UserRepo;
-import com.example.booking.service.BookingService;
-import com.example.booking.service.ScheduleService;
+import com.example.booking.domain.Rental.*;
+import com.example.booking.service.*;
+
 import jakarta.servlet.http.HttpSession;
+import jakarta.validation.Valid;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 
-import java.util.List;
-import java.util.Map;
+import java.time.LocalDate;
+import java.util.*;
 
 @RestController
 @RequestMapping("/api/admin")
 public class AdminController {
+    private final StudioService studios;
+    private final BookingService bookings;
 
-    private final UserRepo userRepo;
-    private final ScheduleService scheduleService;
-    private final BookingService bookingService;
-
-    public AdminController(UserRepo userRepo, ScheduleService scheduleService, BookingService bookingService) {
-        this.userRepo = userRepo;
-        this.scheduleService = scheduleService;
-        this.bookingService = bookingService;
+    public AdminController(StudioService studios, BookingService bookings) {
+        this.studios = studios;
+        this.bookings = bookings;
     }
 
-    @GetMapping("/schedule")
-    public Dtos.ScheduleView schedule(HttpSession session) {
-        return scheduleService.get(requireAdmin(session));
+    @PostMapping("/business")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Business business(
+            HttpSession session,
+            @RequestHeader("Idempotency-Key") UUID key,
+            @Valid @RequestBody BusinessInput form) {
+        return studios.create(SessionUtil.phone(session), key, form);
     }
 
-    @PutMapping("/schedule")
-    public Dtos.ScheduleView saveSchedule(@RequestBody Dtos.ScheduleRequest req, HttpSession session) {
-        return scheduleService.save(requireAdmin(session), req);
+    @PostMapping("/rooms")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Room createRoom(
+            HttpSession session,
+            @RequestHeader("Idempotency-Key") UUID key,
+            @Valid @RequestBody RoomInput form) {
+        return studios.saveRoom(SessionUtil.phone(session), key, null, form);
     }
 
-    @PostMapping("/schedule/preview")
-    public Map<String, Integer> preview(@RequestBody Dtos.ScheduleRequest req, HttpSession session) {
-        return Map.of("affectedBookings", scheduleService.previewConflicts(requireAdmin(session), req));
+    @PutMapping("/rooms/{id}")
+    public Room editRoom(
+            HttpSession session,
+            @RequestHeader("Idempotency-Key") UUID key,
+            @PathVariable UUID id,
+            @Valid @RequestBody RoomInput form) {
+        return studios.saveRoom(SessionUtil.phone(session), key, id, form);
     }
 
     @GetMapping("/bookings")
-    public List<Dtos.AdminSlotView> bookings(HttpSession session) {
-        return bookingService.adminBookings(requireAdmin(session));
+    public List<Booking> day(HttpSession session, @RequestParam LocalDate date) {
+        return bookings.adminDay(SessionUtil.phone(session), date);
     }
 
-    @PostMapping("/slots/{slotId}/cancel")
-    public Map<String, Integer> cancelSlot(@PathVariable Long slotId,
-                                           @RequestBody(required = false) Dtos.CancelSlotRequest req,
-                                           HttpSession session) {
-        String reason = req != null && req.reason() != null ? req.reason() : "Преподаватель заболел";
-        int cancelled = bookingService.cancelSlot(requireAdmin(session), slotId, reason);
-        return Map.of("cancelledBookings", cancelled);
+    @PostMapping("/bookings")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Booking create(
+            HttpSession session,
+            @RequestHeader("Idempotency-Key") UUID key,
+            @Valid @RequestBody Create form) {
+        return bookings.create(SessionUtil.phone(session), null, key, form, true);
     }
 
-    private Long requireAdmin(HttpSession session) {
-        Long id = SessionUtil.requireUser(session);
-        User u = userRepo.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
-        if (!u.isAdmin()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Требуются права администратора");
-        }
-        return id;
+    @PostMapping("/bookings/{id}/quote")
+    public java.math.BigDecimal quoteMove(
+            HttpSession session, @PathVariable UUID id, @Valid @RequestBody Move form) {
+        return bookings.quoteMove(SessionUtil.phone(session), id, form);
+    }
+
+    @PutMapping("/bookings/{id}")
+    public Booking move(
+            HttpSession session,
+            @RequestHeader("Idempotency-Key") UUID key,
+            @PathVariable UUID id,
+            @Valid @RequestBody Move form) {
+        return bookings.move(SessionUtil.phone(session), key, id, form);
+    }
+
+    @PostMapping("/bookings/{id}/cancel")
+    public Booking cancel(
+            HttpSession session,
+            @RequestHeader("Idempotency-Key") UUID key,
+            @PathVariable UUID id,
+            @Valid @RequestBody Change form) {
+        return bookings.cancel(SessionUtil.phone(session), key, id, form, true);
     }
 }

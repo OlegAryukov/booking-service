@@ -1,0 +1,6 @@
+{
+  "name": "rental-browser-test",
+  "private": true,
+  "scripts": { "test": "node rental.cjs" },
+  "devDependencies": { "playwright": "1.47.0" }
+}
